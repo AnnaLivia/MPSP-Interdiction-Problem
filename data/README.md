@@ -18,9 +18,8 @@ data/
 
 ## Instance format
 
-An instance is a plain-text directed graph.  Blank lines and lines starting
-with `%` are ignored.  The first non-comment declaration gives the
-interdiction budget; each subsequent row gives one arc:
+Each instance file starts with the declaration of the interdiction budget;
+each subsequent row represents one arc:
 
 ```text
 Budget B
@@ -41,10 +40,7 @@ source--destination pair per line, using the original vertex labels:
 source destination
 ```
 
-Comments beginning with `%` or `#`, blank lines, and repeated pairs are
-accepted by `mpsp_solve`.  The exact pair files are referenced by the supplied
-run lists; they should not be regenerated when reproducing the reported
-results.
+The exact pair files are referenced by the supplied run lists.
 
 ## Benchmark groups
 

@@ -28,8 +28,9 @@ decomposition of Israeli and Wood (2002).
 │   ├── src/                 C++17 solver implementation
 │   ├── tests/               exact regression tests
 │   ├── experiments/         build/run/merge scripts and paper run lists
-│   ├── analysis/            table and performance-profile generator
-│   └── README.md            code layout and build notes
+│   ├── generate_paper_outputs.py
+│   │                        paper-table and performance-profile generator
+│   └── README.md            code layout and experiment notes
 ├── data/
 │   ├── instances/           small, scaling, and Israeli--Wood grids
 │   ├── pairs/               requested-pair files for MPSP experiments
@@ -38,8 +39,7 @@ decomposition of Israeli and Wood (2002).
 ```
 
 The benchmark instances and pair files are described in
-[`data/README.md`](data/README.md).  Generated binaries, logs, CSVs, tables,
-and figures are written under `results/` and are not versioned.
+[`data/README.md`](data/README.md).
 
 <br>
 
@@ -120,8 +120,8 @@ restartable run lists so that each completed run can be retained if a long
 campaign is interrupted:
 
 ```bash
-bash code/experiments/run.sh code/experiments/runlists/night1.txt 6
-bash code/experiments/run.sh code/experiments/runlists/night2.txt 6
+bash code/experiments/run.sh code/experiments/runlists/primary_experiments.txt 6
+bash code/experiments/run.sh code/experiments/runlists/extended_experiments.txt 6
 bash code/experiments/run.sh code/experiments/runlists/svi.txt 6
 bash code/experiments/run.sh code/experiments/runlists/seed2.txt 6
 ```
@@ -136,11 +136,11 @@ When all batteries are complete, the analysis script creates the tables and
 the scaling performance profile used in the paper:
 
 ```bash
-python3 code/analysis/generate_paper_outputs.py \
+python3 code/generate_paper_outputs.py \
   --results results --output results/paper_outputs
 ```
 
-See [`code/experiments/README.md`](code/experiments/README.md) for the exact
+See [`code/README.md`](code/README.md) for the exact
 mapping between run lists and paper experiments, output conventions, and
 memory-control options.
 
@@ -150,7 +150,7 @@ memory-control options.
 
 The covering decomposition included in the experiments adapts the method of:
 
-> R. Israeli and R. K. Wood, *Shortest-path network interdiction*,
+> R. Israeli and R. K. Wood, [*Shortest-path network interdiction* (PDF)](https://onlinelibrary.wiley.com/doi/pdf/10.1002/net.10039),
 > Networks 40(2), 2002.
 
 <br>

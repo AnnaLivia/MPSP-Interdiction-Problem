@@ -6,10 +6,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 JOBS="${1:-6}"
 
-for battery in night1 night2 svi seed2; do
+for battery in primary_experiments extended_experiments svi seed2; do
     bash "$ROOT/code/experiments/run.sh" "$ROOT/code/experiments/runlists/${battery}.txt" "$JOBS"
     python3 "$ROOT/code/experiments/merge.py" "$battery"
 done
 
-python3 "$ROOT/code/analysis/generate_paper_outputs.py" \
+python3 "$ROOT/code/generate_paper_outputs.py" \
     --results "$ROOT/results" --output "$ROOT/results/paper_outputs"
