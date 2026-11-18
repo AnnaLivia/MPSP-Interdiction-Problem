@@ -1,0 +1,11 @@
+% er_n80_L10_unit_s1_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+4 10
+15 7
+17 56
+29 50
+33 6
+38 26
+43 8
+53 27
+54 22
+55 42

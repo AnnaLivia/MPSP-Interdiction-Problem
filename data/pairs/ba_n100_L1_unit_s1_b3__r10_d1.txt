@@ -1,0 +1,11 @@
+% ba_n100_L1_unit_s1_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+21 76
+23 87
+27 94
+42 72
+43 82
+48 14
+69 46
+83 79
+87 34
+99 30

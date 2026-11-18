@@ -1,0 +1,16 @@
+% ba_n30_L10_unit_s1_b3: 5 roots, 3 destinations per root (level d10p), seed 1; code/tools/make_pairs.py
+3 18
+3 25
+3 2
+5 4
+5 10
+5 24
+19 17
+19 18
+19 2
+26 16
+26 7
+26 1
+27 3
+27 2
+27 16

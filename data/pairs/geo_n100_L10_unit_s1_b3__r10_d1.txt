@@ -1,0 +1,11 @@
+% geo_n100_L10_unit_s1_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+20 62
+27 39
+36 48
+40 28
+46 64
+49 32
+56 57
+58 79
+73 28
+84 73

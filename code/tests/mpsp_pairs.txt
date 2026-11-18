@@ -1,0 +1,5 @@
+% Sparse requested pairs, including two from the same origin
+1 2
+1 4
+3 2
+4 1

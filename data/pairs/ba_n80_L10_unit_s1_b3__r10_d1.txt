@@ -1,0 +1,11 @@
+% ba_n80_L10_unit_s1_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+12 60
+29 7
+32 25
+39 36
+41 39
+44 29
+47 12
+57 61
+61 20
+66 37

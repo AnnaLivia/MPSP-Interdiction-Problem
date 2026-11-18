@@ -1,0 +1,11 @@
+% king_9x9_L1_unit_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+1 59
+23 25
+28 15
+31 73
+37 13
+46 65
+59 73
+64 6
+65 10
+75 76

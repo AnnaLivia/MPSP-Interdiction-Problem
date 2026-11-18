@@ -1,0 +1,11 @@
+# CMake and compiled executables
+code/build/
+
+# Experiment outputs (regenerated locally)
+results/
+
+# Python and editor artefacts
+__pycache__/
+*.py[cod]
+.DS_Store
+

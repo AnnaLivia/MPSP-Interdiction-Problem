@@ -1,0 +1,2 @@
+% er_n50_L10_cost3_s1_b4: 1 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+6 14

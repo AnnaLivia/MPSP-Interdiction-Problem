@@ -1,0 +1,6 @@
+% er_n30_L1_unit_s1_b3: 5 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+2 25
+7 5
+11 12
+15 4
+20 1

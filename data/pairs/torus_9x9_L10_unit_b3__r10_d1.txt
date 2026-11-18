@@ -1,0 +1,11 @@
+% torus_9x9_L10_unit_b3: 10 roots, 1 destinations per root (level d1), seed 1; code/tools/make_pairs.py
+11 59
+18 7
+32 9
+37 71
+39 67
+41 44
+47 53
+50 52
+66 14
+78 23

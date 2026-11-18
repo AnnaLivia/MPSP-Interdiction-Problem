@@ -1,0 +1,21 @@
+% er_n40_L10_cost3_s1_b4: 5 roots, 4 destinations per root (level d10p), seed 1; code/tools/make_pairs.py
+7 29
+7 4
+7 25
+7 16
+10 18
+10 40
+10 19
+10 35
+11 31
+11 33
+11 19
+11 39
+30 13
+30 26
+30 6
+30 4
+38 33
+38 23
+38 18
+38 37
