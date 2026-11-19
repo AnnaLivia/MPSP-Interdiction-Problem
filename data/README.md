@@ -19,7 +19,7 @@ data/
 ## Instance format
 
 Each instance file starts with the declaration of the interdiction budget;
-each subsequent row represents one arc:
+each subsequent row represent one arc:
 
 ```text
 Budget B

@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <map>
@@ -37,36 +38,13 @@ namespace {
 
 const char* USAGE = R"(usage: apsp_solve INSTANCE_OR_DIR... [options]
 
-  --model compact|benders|covering|enumeration ...  (default compact benders; enumeration:
-                                              brute force over the maximal feasible sets, with the time limit)
+  --model compact|covering ...               (default compact)
   --big-m RULE ...                            paper: top_n1_tight (top), flow, rooted_top (rtop),
-                                              rooted_flow (rflow); baseline: uniform (n max l);
-                                              others: sum_all top_n1 longest_path
-                                              longest_path_tight longest_path_tight_enum
-                                              robust_detour rooted_detour rooted_path
-                                              single_detour value
+                                              rooted_flow (rflow), rooted_detour; baseline: uniform
                                               (default top_n1_tight)
-  --big-m-value X                             constant for --big-m value
-  --big-m-time-limit S                        limit for exact big-M rules (default 60)
-  --longest-path-mip-time S                   time limit of each longest-path MIP of
-                                              longest_path_tight; its dual bound is used (default 10)
-  --force-big-m                               use single_detour even if not proven valid
-  --big-m-strict                              M = threshold + 1 (no optimal follower response
-                                              uses an interdicted arc); default M = threshold
-  --separation none|root|all|freq ...         Benders cuts at fractional points (default none)
-  --frac-freq K                               for --separation freq (default 10)
-  --max-root-rounds K                         0 = unlimited (default 0)
-  --min-violation X                           relative, fractional cuts (default 1e-4)
-  --max-cuts-per-round K                      0 = all violated roots (default 0)
-  --no-cache                                  do not reuse subproblems at repeated integer points
-  --frac-cut-type lazy|user                   how fractional Benders cuts are added (default lazy)
-  --cut-coefficients standard|tree ...        Benders cut coefficients (default standard; tree:
-                                              Appendix C of the paper)
-  --initial-cuts nominal|nominal+heuristic ...
-  --warmstart off|on ...
-  --heuristic betweenness|greedy
+  --big-m-time-limit S                        limit for rooted_detour (default 60)
   --svi off|basic|cardinality ...             supervalid inequalities (covering: always on)
-  --svi-cutoff                                with --svi on compact/Benders: lazy objective cutoff
+  --svi-cutoff                                with --svi on compact: lazy objective cutoff
                                               obj >= f_best + step at each new best (default off)
   --time-limit S                              Gurobi time limit (default 300)
   --threads K                                 Gurobi threads per run (default 1)
@@ -85,13 +63,9 @@ const char* USAGE = R"(usage: apsp_solve INSTANCE_OR_DIR... [options]
 
 const std::vector<std::string> COLUMNS = {
     "Code Version", "Implementation", "Instance", "Family", "n", "m", "Budget",
-    "Model", "Big-M", "Big-M Max", "Separation", "Frac Cut Type", "Cut Coefficients", "SVI",
-    "Initial Cuts", "Warmstart", "Heuristic", "Gurobi Params",
+    "Model", "Big-M", "Big-M Max", "SVI", "Gurobi Params",
     "Status", "Objective", "Bound", "Gap", "Root Bound", "Nodes",
-    "Big-M Time", "Heuristic Time", "Build Time", "Solver Time",
-    "Separation Time Integer", "Separation Time Fractional",
-    "Solver Time excl. Separation", "Total Time",
-    "Cuts at Integer Points", "Cuts at Fractional Points", "Fractional Rounds",
+    "Big-M Time", "Build Time", "Solver Time", "Total Time",
     "SVIs Added", "Solutions Evaluated", "Time to Best",
     "True Objective", "Big-M Exact", "Brute Force", "Brute Force Time",
     "Matches Optimum", "Interdicted Arcs", "Error",
@@ -101,16 +75,12 @@ const std::vector<std::string> COLUMNS = {
 
 struct Options {
     std::vector<std::string> inputs;
-    std::vector<std::string> models{"compact", "benders"};
+    std::vector<std::string> models{"compact"};
     std::vector<std::string> big_m{"top_n1_tight"};
-    std::vector<std::string> separation{"none"};
-    std::vector<std::string> initial_cuts{"nominal"};
-    std::vector<std::string> warmstart{"off"};
     std::vector<std::string> svi{"off"};
-    std::vector<std::string> cut_coefficients{"standard"};
     std::vector<std::string> gurobi;
-    double big_m_value = 0.0, big_m_time_limit = 60.0, longest_path_mip_time = 10.0;
-    bool force_big_m = false, big_m_strict = false, check_optimum = false, quiet = false;
+    double big_m_time_limit = 60.0;
+    bool check_optimum = false, quiet = false;
     Config base;
     int jobs = 1;
     std::string summary, log_dir, dump_big_m;
@@ -183,9 +153,7 @@ Options parse(int argc, char** argv) {
     auto list = [&](const std::string& opt) -> std::vector<std::string>* {
         static const std::map<std::string, std::vector<std::string> Options::*> lists = {
             {"--model", &Options::models}, {"--big-m", &Options::big_m},
-            {"--separation", &Options::separation}, {"--initial-cuts", &Options::initial_cuts},
-            {"--warmstart", &Options::warmstart}, {"--svi", &Options::svi},
-            {"--cut-coefficients", &Options::cut_coefficients},
+            {"--svi", &Options::svi},
             {"--gurobi", &Options::gurobi}};
         auto it = lists.find(opt);
         return it == lists.end() ? nullptr : &(o.*(it->second));
@@ -204,19 +172,8 @@ Options parse(int argc, char** argv) {
                 continue;
             }
             current.clear();
-            if (a == "--big-m-value") o.big_m_value = std::stod(next());
-            else if (a == "--big-m-time-limit") o.big_m_time_limit = std::stod(next());
-            else if (a == "--big-m-strict") o.big_m_strict = true;
-            else if (a == "--longest-path-mip-time") o.longest_path_mip_time = std::stod(next());
-            else if (a == "--force-big-m") o.force_big_m = true;
-            else if (a == "--frac-freq") o.base.frac_freq = std::stoi(next());
-            else if (a == "--max-root-rounds") o.base.max_root_rounds = std::stoi(next());
-            else if (a == "--min-violation") o.base.min_violation = std::stod(next());
-            else if (a == "--max-cuts-per-round") o.base.max_cuts_per_round = std::stoi(next());
-            else if (a == "--no-cache") o.base.cache = false;
+            if (a == "--big-m-time-limit") o.big_m_time_limit = std::stod(next());
             else if (a == "--svi-cutoff") o.base.svi_cutoff = true;
-            else if (a == "--frac-cut-type") o.base.frac_cut_type = next();
-            else if (a == "--heuristic") o.base.heuristic = next();
             else if (a == "--time-limit") o.base.time_limit = std::stod(next());
             else if (a == "--threads") o.base.threads = std::stoi(next());
             else if (a == "--check-optimum") o.check_optimum = true;
@@ -266,32 +223,20 @@ int main(int argc, char** argv) {
     std::vector<Job> jobs;
     for (size_t i = 0; i < instances.size(); ++i)
         for (const auto& model : opt.models) {
-            std::vector<std::string> seps = model == "benders" ? opt.separation : std::vector<std::string>{""};
-            std::vector<std::string> inits = model == "benders" ? opt.initial_cuts : std::vector<std::string>{""};
-            std::vector<std::string> coefs =
-                model == "benders" ? opt.cut_coefficients : std::vector<std::string>{"standard"};
+            if (model != "compact" && model != "covering")
+                throw std::invalid_argument("unknown model " + model);
             std::vector<std::string> svis;
             for (const auto& s : opt.svi) if (model != "covering" || s != "off") svis.push_back(s);
             if (svis.empty()) svis.push_back("basic");
-            std::vector<std::string> rules = model == "enumeration" ? std::vector<std::string>{""} : opt.big_m;
-            for (const auto& bm : rules)
-                for (const auto& sep : seps)
-                    for (const auto& init : inits)
-                        for (const auto& ws : opt.warmstart)
-                            for (const auto& svi : svis)
-                              for (const auto& coef : coefs) {
-                                Config c = opt.base;
-                                c.cut_coefficients = coef;
-                                c.model = model;
-                                c.big_m = bm;
-                                c.big_m_value = opt.big_m_value;
-                                c.separation = sep.empty() ? "none" : sep;
-                                c.initial_cuts = init.empty() ? "nominal" : init;
-                                c.warmstart = ws == "on";
-                                c.svi = svi;
-                                c.svi_cutoff = opt.base.svi_cutoff && svi != "off" && model != "covering";
-                                jobs.push_back({static_cast<int>(i), c});
-                            }
+            for (const auto& bm : opt.big_m)
+                for (const auto& svi : svis) {
+                    Config c = opt.base;
+                    c.model = model;
+                    c.big_m = bm;
+                    c.svi = svi;
+                    c.svi_cutoff = opt.base.svi_cutoff && svi != "off" && model != "covering";
+                    jobs.push_back({static_cast<int>(i), c});
+                }
         }
 
     for (const auto& job : jobs) {
@@ -336,16 +281,13 @@ int main(int argc, char** argv) {
         std::vector<std::pair<int, std::string>> keys;
         std::set<std::pair<int, std::string>> unique;
         for (const auto& j : jobs)
-            if (j.cfg.model != "enumeration" && unique.insert({j.instance, j.cfg.big_m}).second)
+            if (unique.insert({j.instance, j.cfg.big_m}).second)
                 keys.push_back({j.instance, j.cfg.big_m});
         std::mutex mu;
         parallel(keys.size(), [&](size_t k) {
             auto [i, rule] = keys[k];
             try {
-                auto bm = std::make_shared<BigM>(compute_big_m(instances[i], rule, opt.big_m_value,
-                                                               opt.big_m_time_limit, opt.force_big_m,
-                                                               opt.longest_path_mip_time,
-                                                               opt.big_m_strict));
+                auto bm = std::make_shared<BigM>(compute_big_m(instances[i], rule, opt.big_m_time_limit));
                 std::lock_guard<std::mutex> lock(mu);
                 big_m[keys[k]] = bm;
             } catch (std::exception& e) {
@@ -403,40 +345,12 @@ int main(int argc, char** argv) {
         row["Budget"] = std::to_string(inst.budget);
         row["Model"] = cfg.model;
         row["Big-M"] = cfg.big_m;
-        row["Separation"] = cfg.model == "benders" ? cfg.separation : "";
-        row["Frac Cut Type"] = cfg.model == "benders" ? cfg.frac_cut_type : "";
-        row["Cut Coefficients"] = cfg.model == "benders" ? cfg.cut_coefficients : "";
         row["SVI"] = cfg.svi;
-        row["Initial Cuts"] = cfg.model == "benders" ? cfg.initial_cuts : "";
-        row["Warmstart"] = fmt_bool(cfg.warmstart);
-        row["Heuristic"] = cfg.heuristic;
         row["Gurobi Params"] = gurobi_params;
         bool bad = false;
 
         auto key = std::make_pair(job.instance, cfg.big_m);
-        if (cfg.model == "enumeration") {
-            // Brute force with the time limit: no big-M, no Gurobi.
-            BruteForce e = brute_force_optimum(inst, cfg.time_limit);
-            row["Status"] = e.complete ? "OPTIMAL" : "TIME_LIMIT";
-            row["Objective"] = fmt(e.value);
-            row["True Objective"] = fmt(e.value);
-            if (e.complete) {
-                row["Bound"] = fmt(e.value);
-                row["Gap"] = fmt(0.0);
-            }
-            row["Solutions Evaluated"] = std::to_string(e.evaluated);
-            row["Solver Time"] = fmt(e.seconds);
-            row["Total Time"] = fmt(e.seconds);
-            std::string arcs;
-            for (int a : e.arcs) arcs += (arcs.empty() ? "" : " ") + inst.arc_label(a);
-            row["Interdicted Arcs"] = arcs;
-            if (opt.check_optimum && e.complete) {
-                const BruteForce& bf = optimum[job.instance];
-                bool match = std::fabs(e.value - bf.value) <= 1e-6 * std::max(1.0, bf.value);
-                row["Matches Optimum"] = fmt_bool(match);
-                bad = !match;
-            }
-        } else if (big_m_error.count(key)) {
+        if (big_m_error.count(key)) {
             row["Status"] = "BIG_M_SKIPPED";
             row["Error"] = big_m_error[key];
         } else {
@@ -454,7 +368,7 @@ int main(int argc, char** argv) {
                 Config c = cfg;
                 if (!opt.log_dir.empty())
                     c.log_file = opt.log_dir + "/" + inst.name + "_" + c.model + "_" + c.big_m + "_" +
-                                 c.separation + "_svi-" + c.svi + ".log";
+                                 "svi-" + c.svi + ".log";
                 Result r = solve(inst, bm, c, env);
                 row["Status"] = r.status;
                 row["Objective"] = fmt(r.objective);
@@ -464,17 +378,8 @@ int main(int argc, char** argv) {
                 row["LP Bound"] = fmt(r.lp_bound);
                 row["LP Time"] = fmt(r.lp_time);
                 row["Nodes"] = fmt(r.nodes);
-                row["Heuristic Time"] = r.heuristic_time > 0 ? fmt(r.heuristic_time) : "";
                 row["Build Time"] = fmt(r.build_time);
                 row["Solver Time"] = fmt(r.solver_time);
-                if (cfg.model == "benders") {
-                    row["Separation Time Integer"] = fmt(r.sep_time_integer);
-                    row["Separation Time Fractional"] = fmt(r.sep_time_fractional);
-                    row["Cuts at Integer Points"] = std::to_string(r.cuts_integer);
-                    row["Cuts at Fractional Points"] = std::to_string(r.cuts_fractional);
-                    row["Fractional Rounds"] = std::to_string(r.fractional_rounds);
-                }
-                row["Solver Time excl. Separation"] = fmt(r.solver_time - r.sep_time_integer - r.sep_time_fractional);
                 row["Total Time"] = fmt(bm.seconds + r.build_time + r.solver_time);
                 if (cfg.model == "covering" || cfg.svi != "off") {
                     row["SVIs Added"] = std::to_string(r.svis);
@@ -526,7 +431,7 @@ int main(int argc, char** argv) {
         if (!opt.quiet || bad)
             std::cout << "[" << (bad ? "FAIL" : " ok ") << "] " << std::left << std::setw(34) << inst.name
                       << " " << std::setw(8) << cfg.model << " " << std::setw(18) << cfg.big_m << " "
-                      << std::setw(5) << row["Separation"] << " svi=" << std::setw(11) << cfg.svi << " "
+                      << "svi=" << std::setw(11) << cfg.svi << " "
                       << std::setw(13) << row["Status"] << " obj=" << row["Objective"]
                       << " opt=" << row["Brute Force"] << " t=" << row["Total Time"]
                       << (row["Error"].empty() ? "" : "  " + row["Error"]) << std::endl;

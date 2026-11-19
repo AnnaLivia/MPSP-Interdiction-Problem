@@ -1,5 +1,6 @@
 # CMake and compiled executables
 code/build/
+code/build_release_check/
 
 # Experiment outputs (regenerated locally)
 results/

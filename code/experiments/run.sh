@@ -3,8 +3,8 @@
 # limit in seconds that replaces the one of the run list. Each run writes its own
 # CSV in results/<name>/runs/ and its logs in results/<name>/logs/. The script can
 # be stopped and restarted: runs whose CSV already exists are skipped.
-#   code/experiments/run.sh code/experiments/runlists/scaling_bigm.txt 8        (time limit of the list)
-#   code/experiments/run.sh code/experiments/runlists/scaling_bigm.txt 8 1200   (1200 s per run)
+#   code/experiments/run.sh code/experiments/runlists/primary_experiments.txt 6       (time limit of the list)
+#   code/experiments/run.sh code/experiments/runlists/primary_experiments.txt 6 1200  (1200 s per run)
 # Optional environment variables:
 #   OUT_DIR   results directory (default results/<name of the run list>)
 #   MEM_GB, MEM_MAX, NODEFILE_DIR, MEM_SLICE: memory limits of every run (see run_one.sh)

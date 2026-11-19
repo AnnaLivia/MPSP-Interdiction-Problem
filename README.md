@@ -28,8 +28,6 @@ decomposition of Israeli and Wood (2002).
 │   ├── src/                 C++17 solver implementation
 │   ├── tests/               exact regression tests
 │   ├── experiments/         build/run/merge scripts and paper run lists
-│   ├── generate_paper_outputs.py
-│   │                        paper-table and performance-profile generator
 │   └── README.md            code layout and experiment notes
 ├── data/
 │   ├── instances/           small, scaling, and Israeli--Wood grids
@@ -45,10 +43,14 @@ The benchmark instances and pair files are described in
 
 ## 🛠️ Installation
 
-The solver requires a C++17 compiler, CMake, and a licensed installation of
-[Gurobi](https://www.gurobi.com/).  The plotting script additionally requires
-Python 3.10 or later and Matplotlib.  The supplied execution scripts target a
-Unix shell (Linux, macOS, or WSL on Windows).
+The solver requires a C++17 compiler, CMake, Python 3.10 or later for merging
+run summaries, and a licensed installation of [Gurobi](https://www.gurobi.com/).
+The supplied execution scripts target a Unix shell (Linux, macOS, or WSL on
+Windows).
+
+On native Windows, use an MSVC toolchain compatible with the installed Gurobi
+C++ library.  The distributed Windows Gurobi libraries are not link-compatible
+with MinGW/Strawberry C++ toolchains.
 
 ### Ubuntu / Debian instructions
 
@@ -60,13 +62,7 @@ Unix shell (Linux, macOS, or WSL on Windows).
    sudo apt-get install cmake g++ python3 python3-pip
    ```
 
-3. Install the Python dependency used to create the performance profile:
-
-   ```bash
-   python3 -m pip install -r code/requirements.txt
-   ```
-
-4. Build the solver and run the regression tests:
+3. Build the solver and run the regression tests:
 
    ```bash
    GUROBI_HOME=/path/to/gurobi/linux64 bash code/experiments/build.sh
@@ -130,14 +126,6 @@ Alternatively, run the four batteries in sequence:
 
 ```bash
 bash code/experiments/run_all.sh 6
-```
-
-When all batteries are complete, the analysis script creates the tables and
-the scaling performance profile used in the paper:
-
-```bash
-python3 code/generate_paper_outputs.py \
-  --results results --output results/paper_outputs
 ```
 
 See [`code/README.md`](code/README.md) for the exact

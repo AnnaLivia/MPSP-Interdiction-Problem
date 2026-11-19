@@ -1,6 +1,6 @@
-// Shortest-path routines: Dijkstra with a binary heap, shortest-path-tree
-// flows (the extreme points y of P_w used by the Benders cuts), and the
-// "true" APSP value of an interdiction (interdicted arcs removed).
+// Shortest-path routines: Dijkstra with a binary heap, shortest-path trees
+// used by the penalty and SVI computations, and the true APSP value of an
+// interdiction (interdicted arcs removed).
 #pragma once
 
 #include <limits>

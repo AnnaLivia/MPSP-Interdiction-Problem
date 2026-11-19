@@ -1,4 +1,4 @@
-"""Merge the per-run CSVs of a battery and summarize compact vs Benders.
+"""Merge the per-run CSVs of a battery and summarize the reported methods.
 
     python3 code/experiments/merge.py medium
 
@@ -36,10 +36,10 @@ def main():
         w.writerows(rows)
 
     def method(r):
-        if r["Model"] in ("compact", "enumeration"):
-            return r["Model"]
-        tree = "-tree" if r.get("Cut Coefficients") == "tree" else ""
-        return f"benders-{r['Separation']}{tree}"
+        if r["Model"] == "covering":
+            return "covering"
+        svi = r.get("SVI", "off")
+        return "compact" if svi == "off" else f"compact-svi-{svi}"
 
     def family(inst):
         fam = inst.split("_")[0] + ("-cost" if "_cost" in inst else "")

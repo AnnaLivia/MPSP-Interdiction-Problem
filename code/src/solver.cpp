@@ -6,10 +6,8 @@
 #include <cmath>
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 #include "gurobi_c++.h"
-#include "heuristics.hpp"
 #include "shortest_paths.hpp"
 
 namespace apsp {
@@ -54,52 +52,13 @@ private:
     std::vector<double> w_;
 };
 
-std::string key_of(const std::vector<double>& x) {
-    std::string k(x.size(), '0');
-    for (size_t a = 0; a < x.size(); ++a) if (x[a] > 0.5) k[a] = '1';
-    return k;
-}
-
-// Benders cut theta_w <= sum_a (l_a + M_wa x_a) y_a, written as
-// theta_w - sum_a M_wa y_a x_a <= sum_a l_a y_a. With B (cut coefficients
-// "tree"), the coefficients M_wa y_a are replaced by tree_cut_coefficients.
-GRBTempConstr benders_cut(const Instance& inst, const BigM& bm, int w, const SparseFlow& y,
-                          GRBVar theta, const GRBVar* x, const std::vector<std::vector<double>>* B) {
-    GRBLinExpr lhs = theta;
-    double rhs = 0.0;
-    for (auto [a, c] : y) rhs += inst.arcs[a].length * c;
-    if (B) {
-        std::vector<double> g = tree_cut_coefficients(inst, bm, w, y, (*B)[w]);
-        for (int a = 0; a < inst.m(); ++a)
-            if (g[a] != 0.0) lhs -= g[a] * x[a];
-    } else {
-        for (auto [a, c] : y) {
-            double coef = bm.at(w, a) * c;
-            if (coef != 0.0) lhs -= coef * x[a];
-        }
-    }
-    return lhs <= rhs;
-}
-
-// Right-hand side of the cut at x (for the violation check at fractional points).
-double cut_rhs(const Instance& inst, const BigM& bm, int w, const RootFlow& f, const std::vector<double>& x,
-               const std::vector<std::vector<double>>* B) {
-    if (!B) return f.value;
-    double rhs = 0.0;
-    for (auto [a, c] : f.y) rhs += inst.arcs[a].length * c;
-    std::vector<double> g = tree_cut_coefficients(inst, bm, w, f.y, (*B)[w]);
-    for (int a = 0; a < inst.m(); ++a) rhs += g[a] * x[a];
-    return rhs;
-}
-
 class Callback : public GRBCallback {
 public:
     Callback(const Instance& inst, const BigM& bm, const Config& cfg, Result& res,
-             GRBVar* x, GRBVar* theta, const std::vector<std::vector<double>>* B, GRBLinExpr objective)
-        : inst_(inst), bm_(bm), cfg_(cfg), res_(res), x_(x), theta_(theta), sub_(inst, bm),
-          dijkstra_(inst), B_(B), objective_(objective), integral_(inst.integer_lengths()) {}
+             GRBVar* x, GRBLinExpr objective)
+        : inst_(inst), bm_(bm), cfg_(cfg), res_(res), x_(x), sub_(inst, bm),
+          dijkstra_(inst), objective_(objective), integral_(inst.integer_lengths()) {}
 
-    bool benders() const { return theta_ != nullptr; }
     bool svi() const { return cfg_.model == "covering" || cfg_.svi != "off"; }
     // The bound test needs an objective that bounds the APSP value (not covering).
     bool bound_test() const { return svi() && cfg_.model != "covering"; }
@@ -148,78 +107,17 @@ private:
         if (getIntInfo(GRB_CB_MIPNODE_STATUS) != GRB_OPTIMAL) return;
         long node = static_cast<long>(getDoubleInfo(GRB_CB_MIPNODE_NODCNT));
         if (node == 0) res_.root_bound = getDoubleInfo(GRB_CB_MIPNODE_OBJBND);
-        if (!benders() || cfg_.separation == "none") return;
-        if (node == 0) {
-            if (cfg_.max_root_rounds > 0 && res_.root_rounds >= cfg_.max_root_rounds) return;
-        } else if (cfg_.separation == "root") {
-            return;
-        } else if (cfg_.separation == "freq" && node % std::max(1, cfg_.frac_freq) != 0) {
-            return;
-        }
-        auto t0 = Clock::now();
-        std::unique_ptr<double[]> xr(getNodeRel(x_, inst_.m()));
-        std::unique_ptr<double[]> th(getNodeRel(theta_, inst_.n));
-        std::vector<double> x(xr.get(), xr.get() + inst_.m());
-        auto flows = sub_.solve(x);
-        std::vector<std::pair<double, int>> violated;
-        for (int w = 0; w < inst_.n; ++w) {
-            double excess = th[w] - cut_rhs(inst_, bm_, w, flows[w], x, B_);
-            if (excess > cfg_.min_violation * std::max(1.0, std::fabs(flows[w].value)))
-                violated.push_back({excess, w});
-        }
-        std::sort(violated.rbegin(), violated.rend());
-        if (cfg_.max_cuts_per_round > 0 && static_cast<int>(violated.size()) > cfg_.max_cuts_per_round)
-            violated.resize(cfg_.max_cuts_per_round);
-        for (auto [e, w] : violated) {
-            GRBTempConstr cut = benders_cut(inst_, bm_, w, flows[w].y, theta_[w], x_, B_);
-            if (cfg_.frac_cut_type == "user") addCut(cut);
-            else addLazy(cut);
-        }
-        res_.cuts_fractional += static_cast<long>(violated.size());
-        res_.fractional_rounds += 1;
-        if (node == 0) res_.root_rounds += 1;
-        res_.sep_time_fractional += seconds_since(t0);
     }
 
     void on_solution() {
-        if (!benders() && !svi()) return;
-        auto t0 = Clock::now();
+        if (!svi()) return;
         std::unique_ptr<double[]> xr(getSolution(x_, inst_.m()));
         std::vector<double> x(inst_.m());
         for (int a = 0; a < inst_.m(); ++a) x[a] = std::round(xr[a]);
-
-        const std::vector<RootFlow>* flows;
-        std::vector<RootFlow> local;
-        std::string key;
-        if (benders() && cfg_.cache) {
-            key = key_of(x);
-            auto it = cache_.find(key);
-            if (it != cache_.end()) {
-                res_.cache_hits += 1;
-                flows = &it->second;
-            } else {
-                flows = &cache_.emplace(key, sub_.solve(x)).first->second;
-            }
-        } else {
-            local = sub_.solve(x);
-            flows = &local;
-        }
-
-        if (benders()) {
-            std::unique_ptr<double[]> th(getSolution(theta_, inst_.n));
-            for (int w = 0; w < inst_.n; ++w) {
-                if (th[w] - (*flows)[w].value > cfg_.int_tolerance) {
-                    addLazy(benders_cut(inst_, bm_, w, (*flows)[w].y, theta_[w], x_, B_));
-                    res_.cuts_integer += 1;
-                }
-            }
-            res_.sep_time_integer += seconds_since(t0);
-        }
-        if (svi()) {
-            add_svi(x, *flows);
-            if (support_stop) abort();   // the candidate is already cut off by its SVI
-            else check_bound(getDoubleInfo(GRB_CB_MIPSOL_OBJBND));
-        }
+        auto flows = sub_.solve(x);
+        add_svi(x, flows);
+        if (support_stop) abort();   // the candidate is already cut off by its SVI
+        else check_bound(getDoubleInfo(GRB_CB_MIPSOL_OBJBND));
     }
 
     // The support is taken from shortest-path trees of the residual graph (interdicted
@@ -285,11 +183,8 @@ private:
     const Config& cfg_;
     Result& res_;
     GRBVar* x_;
-    GRBVar* theta_;
     Subproblems sub_;
     Dijkstra dijkstra_;
-    const std::vector<std::vector<double>>* B_;
-    std::unordered_map<std::string, std::vector<RootFlow>> cache_;
     GRBLinExpr objective_;
     bool integral_;
 };
@@ -310,35 +205,6 @@ std::string status_name(int s) {
 }
 
 }  // namespace
-
-std::vector<std::vector<double>> cut_distance_bounds(const Instance& inst, const BigM& bm) {
-    std::vector<std::vector<double>> B = distance_upper_bounds(inst);
-    std::vector<double> ones(inst.m()), w;
-    for (int a = 0; a < inst.m(); ++a) ones[a] = inst.arcs[a].cost <= inst.budget ? 1.0 : 0.0;
-    Dijkstra dj(inst);
-    for (int r = 0; r < inst.n; ++r) {
-        penalized_weights(inst, bm.row(r), ones, w);
-        dj.run(r, w);
-        for (int t = 0; t < inst.n; ++t)
-            if (t != r) B[r][t] = std::min(B[r][t], dj.dist()[t]);
-    }
-    return B;
-}
-
-std::vector<double> tree_cut_coefficients(const Instance& inst, const BigM& bm, int w, const SparseFlow& y,
-                                          const std::vector<double>& Bw) {
-    std::vector<int> pred(inst.n, -1);
-    for (auto [a, c] : y) pred[inst.arcs[a].head] = a;
-    std::vector<double> g(inst.m(), 0.0);
-    for (int t = 0; t < inst.n; ++t) {
-        if (t == w || pred[t] < 0) continue;
-        double len = 0.0;
-        for (int v = t; v != w; v = inst.arcs[pred[v]].tail) len += inst.arcs[pred[v]].length;
-        const double h = std::max(0.0, Bw[t] - len);
-        for (int v = t; v != w; v = inst.arcs[pred[v]].tail) g[pred[v]] += std::min(bm.at(w, pred[v]), h);
-    }
-    return g;
-}
 
 bool bound_certifies(double U, double f_best, bool integral) {
     if (std::isnan(U) || std::isinf(f_best)) return false;
@@ -366,19 +232,13 @@ void check_svi_params(const Config& cfg) {
 Result solve(const Instance& inst, const BigM& bm, const Config& cfg, GRBEnv& env) {
     Result res;
     const int n = inst.n, m = inst.m();
-    const bool benders = cfg.model == "benders", covering = cfg.model == "covering";
+    const bool covering = cfg.model == "covering";
     const bool compact = cfg.model == "compact";
-    if (!benders && !covering && !compact) throw std::invalid_argument("unknown model " + cfg.model);
+    if (!covering && !compact) throw std::invalid_argument("unknown model " + cfg.model);
     const bool svi = covering || cfg.svi != "off";
     if (svi) check_svi_params(cfg);
 
     auto t_build = Clock::now();
-    std::vector<int> heuristic;
-    if (cfg.warmstart || cfg.initial_cuts == "nominal+heuristic") {
-        auto t = Clock::now();
-        heuristic = run_heuristic(inst, cfg.heuristic);
-        res.heuristic_time = seconds_since(t);
-    }
 
     GRBModel model(env);
     model.set(GRB_IntParam_OutputFlag, cfg.log_file.empty() ? 0 : 1);
@@ -394,18 +254,9 @@ Result solve(const Instance& inst, const BigM& bm, const Config& cfg, GRBEnv& en
     for (int a = 0; a < m; ++a) budget += inst.arcs[a].cost * x[a];
     model.addConstr(budget <= inst.budget, "budget");
 
-    std::unique_ptr<GRBVar[]> theta, pi;
-    std::vector<std::vector<double>> bounds;
-    const std::vector<std::vector<double>>* tree_bounds = nullptr;
-    if (cfg.cut_coefficients == "tree") {
-        if (!benders) throw std::invalid_argument("cut coefficients 'tree' require the Benders model");
-        bounds = cut_distance_bounds(inst, bm);
-        tree_bounds = &bounds;
-    } else if (cfg.cut_coefficients != "standard") {
-        throw std::invalid_argument("unknown cut coefficients " + cfg.cut_coefficients);
-    }
+    std::unique_ptr<GRBVar[]> pi;
     auto pi_index = [n](int w, int v) { return w * n + v; };
-    GRBLinExpr objective;   // compact and Benders: bounds the APSP value (SVI cutoff)
+    GRBLinExpr objective;   // compact objective, used by the optional SVI cutoff
 
     if (compact) {
         pi.reset(model.addVars(n * n));
@@ -427,29 +278,6 @@ Result solve(const Instance& inst, const BigM& bm, const Config& cfg, GRBEnv& en
             }
         model.setObjective(obj, GRB_MAXIMIZE);
         objective = obj;
-    } else if (benders) {
-        theta.reset(model.addVars(n));
-        GRBLinExpr obj = 0;
-        for (int w = 0; w < n; ++w) obj += theta[w];
-        model.setObjective(obj, GRB_MAXIMIZE);
-        objective = obj;
-        Subproblems sub(inst, bm);
-        std::vector<std::vector<double>> points{std::vector<double>(m, 0.0)};
-        if (cfg.initial_cuts == "nominal+heuristic") {
-            std::vector<double> p(m, 0.0);
-            for (int a : heuristic) p[a] = 1.0;
-            points.push_back(p);
-        } else if (cfg.initial_cuts != "nominal") {
-            throw std::invalid_argument("unknown initial cuts " + cfg.initial_cuts);
-        }
-        for (const auto& p : points) {
-            auto flows = sub.solve(p);
-            for (int w = 0; w < n; ++w)
-                model.addConstr(benders_cut(inst, bm, w, flows[w].y, theta[w], x.get(), tree_bounds));
-        }
-        model.set(GRB_IntParam_LazyConstraints, 1);
-        if (cfg.separation != "none" && cfg.frac_cut_type == "user")
-            model.set(GRB_IntParam_PreCrush, 1);
     } else {  // covering
         GRBLinExpr obj = 0;
         for (int a = 0; a < m; ++a) obj += inst.arcs[a].cost * x[a];
@@ -457,21 +285,9 @@ Result solve(const Instance& inst, const BigM& bm, const Config& cfg, GRBEnv& en
     }
     if (svi) model.set(GRB_IntParam_LazyConstraints, 1);
 
-    if (cfg.warmstart) {
-        std::vector<double> p(m, 0.0);
-        for (int a : heuristic) p[a] = 1.0;
-        for (int a = 0; a < m; ++a) x[a].set(GRB_DoubleAttr_Start, p[a]);
-        if (benders) {
-            Subproblems sub(inst, bm);
-            auto flows = sub.solve(p);
-            for (int w = 0; w < n; ++w) theta[w].set(GRB_DoubleAttr_Start, flows[w].value);
-        }
-    }
-
     if (cfg.svi_cutoff && (!svi || covering))
-        throw std::invalid_argument("the SVI cutoff requires --svi with the compact or Benders model");
-    Callback cb(inst, bm, cfg, res, x.get(), benders ? theta.get() : nullptr, tree_bounds,
-                objective);
+        throw std::invalid_argument("the SVI cutoff requires --svi with the compact model");
+    Callback cb(inst, bm, cfg, res, x.get(), objective);
     model.setCallback(&cb);
     res.build_time = seconds_since(t_build);
 
@@ -561,7 +377,6 @@ Result solve(const Instance& inst, const BigM& bm, const Config& cfg, GRBEnv& en
         if (!svi) {
             double model_root = 0.0;
             if (compact) for (int v = 0; v < n; ++v) model_root += pi[pi_index(w, v)].get(GRB_DoubleAttr_X);
-            if (benders) model_root = theta[w].get(GRB_DoubleAttr_X);
             if (model_root > flows[w].value + TOL * std::max(1.0, flows[w].value))
                 res.error += "root " + std::to_string(w) + " exceeds its penalized value; ";
         }

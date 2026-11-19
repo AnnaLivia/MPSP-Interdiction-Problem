@@ -1,9 +1,8 @@
 // Exact methods for APSP interdiction on top of Gurobi:
-//   compact   single-level MILP (6) of the paper
-//   benders   Branch-and-Benders-Cut on the master (7), cuts separated with n Dijkstra
+//   compact   single-level MILP of the paper
 //   covering  covering decomposition of Israeli & Wood (master with SVIs only)
-// Supervalid inequalities (Section 4.2) can be added to all three (always on
-// for covering).
+// Supervalid inequalities can be added to the compact formulation and are
+// always active for the covering formulation.
 #pragma once
 
 #include <limits>
@@ -22,23 +21,11 @@ namespace apsp {
 inline constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
 
 struct Config {
-    std::string model = "compact";          // compact | benders | covering
+    std::string model = "compact";          // compact | covering
     std::string big_m = "top_n1_tight";
     double big_m_value = 0.0;
-    std::string separation = "none";         // none | root | all | freq (Benders, fractional points)
-    int frac_freq = 10;                      // for separation = freq
-    int max_root_rounds = 0;                 // 0 = unlimited
-    double min_violation = 1e-4;             // relative, fractional cuts
-    double int_tolerance = 1e-6;             // absolute, integer cuts
-    int max_cuts_per_round = 0;              // 0 = all violated roots
-    bool cache = true;                       // reuse subproblems at repeated integer points
-    std::string frac_cut_type = "lazy";      // lazy | user
-    std::string cut_coefficients = "standard";  // standard | tree (Benders, Appendix C of the paper)
-    std::string initial_cuts = "nominal";    // nominal | nominal+heuristic
-    bool warmstart = false;
-    std::string heuristic = "betweenness";   // betweenness | greedy
     std::string svi = "off";                 // off | basic | cardinality
-    bool svi_cutoff = false;                 // SVI mode, compact/benders: add the lazy objective cutoff
+    bool svi_cutoff = false;                 // SVI mode, compact: add the lazy objective cutoff
                                              // obj >= f_best + step at every new external incumbent
     double time_limit = 300.0;
     int threads = 1;
@@ -57,10 +44,7 @@ struct Result {
     double lp_bound = NaN, lp_time = NaN;    // LP relaxation of the compact model (Config::lp_bound)
     double nodes = 0;
     // time per component (seconds)
-    double heuristic_time = 0, build_time = 0, solver_time = 0;
-    double sep_time_integer = 0, sep_time_fractional = 0;
-    // Benders
-    long cuts_integer = 0, cuts_fractional = 0, fractional_rounds = 0, root_rounds = 0, cache_hits = 0;
+    double build_time = 0, solver_time = 0;
     // supervalid inequalities
     long svis = 0, evaluated = 0;
     double time_to_best = NaN;
@@ -98,17 +82,5 @@ double cutoff_rhs(double f_best, bool integral);
 // (Cutoff, BestObjStop, BestBdStop, LazyConstraints): the SVI search ends
 // infeasible and its status must not depend on objective-based pruning.
 void check_svi_params(const Config& cfg);
-
-// B[w][t] >= d^I(w,t) for every feasible interdiction set I: the smaller of
-// distance_upper_bounds and the distances from w with every interdictable arc
-// lengthened by M(a,w) (penalized distances are nondecreasing in x).
-std::vector<std::vector<double>> cut_distance_bounds(const Instance& inst, const BigM& bm);
-
-// Tree coefficients of the Benders cut of root w for the shortest-path tree y:
-// g_a = sum over the destinations t whose tree path uses a of
-// min(M(a,w), max(0, Bw[t] - len(w..t))), with len along the tree. Valid for
-// every feasible interdiction and componentwise at most M(a,w) y_a.
-std::vector<double> tree_cut_coefficients(const Instance& inst, const BigM& bm, int w, const SparseFlow& y,
-                                          const std::vector<double>& Bw);
 
 }  // namespace apsp

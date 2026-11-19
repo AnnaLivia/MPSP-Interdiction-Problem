@@ -1,30 +1,62 @@
-# Code and experiment scripts
+# Code and computational experiments
 
-The C++17 implementation uses the Gurobi C++ API.  It builds two executables:
+The C++17 implementation uses the Gurobi C++ API and builds two executables:
 
-- `apsp_solve`, used for all-pairs experiments;
-- `mpsp_solve`, used when an explicit requested-pair file is supplied.
+- `apsp_solve` for all-pairs experiments;
+- `mpsp_solve` for prescribed sets of requested pairs.
+
+The implementation includes the compact formulation, six all-pairs penalty
+rules, destination-aware penalties, cardinality supervalid inequalities, the
+Israeli--Wood covering decomposition, and the exact enumeration checks used in
+the paper.
 
 ```text
 code/
-├── CMakeLists.txt       CMake build and regression tests
+├── CMakeLists.txt       build configuration and regression tests
 ├── src/                 solver implementation
 ├── tests/               small exact-regression instances
-├── experiments/         build, execution, merge scripts, and paper run lists
-├── analysis/            paper-table and figure generator
-└── requirements.txt     Python dependency for the figure generator
+└── experiments/         build, run, merge scripts, and run lists
 ```
 
-The implementation contains the compact formulation, the five all-pairs
-penalty rules, destination-aware penalties, cardinality supervalid
-inequalities, the Israeli--Wood covering decomposition, and the exact
-enumeration checks used in the paper.
+## Experiment batteries
 
-Build and test from the repository root:
+Each non-comment line in a run list specifies one solver run. Paths are
+relative to the repository root, and the time limit is 1,800 seconds.
+
+| Run list | Runs | Experiments |
+|---|---:|---|
+| `primary_experiments.txt` | 2,287 | E1, E2, E3, E4, E5 |
+| `extended_experiments.txt` | 976 | E3b, E3s, E3c, E5b |
+| `svi.txt` | 1,210 | S3, S5, and the Israeli--Wood grids |
+| `seed2.txt` | 700 | second-seed robustness check for E1 |
+
+Build from the repository root:
 
 ```bash
 GUROBI_HOME=/path/to/gurobi/linux64 bash code/experiments/build.sh
 ```
 
-See the repository [README](../README.md) for system requirements and the
-commands that reproduce the complete computational study.
+Run the primary battery with six concurrent solver processes and merge its
+per-run files into a summary:
+
+```bash
+bash code/experiments/run.sh code/experiments/runlists/primary_experiments.txt 6
+python3 code/experiments/merge.py primary_experiments
+```
+
+To run all 5,173 experiments in sequence by battery:
+
+```bash
+bash code/experiments/run_all.sh 6
+```
+
+Runs can be stopped and resumed: completed per-run CSV files are skipped.
+`run.sh` accepts an optional third argument to override the listed time limit
+for exploratory runs. For reproducing the paper experiments, use the default
+time limit. The script also accepts `MEM_GB`, `MEM_MAX`, `NODEFILE_DIR`,
+`MEM_SLICE`, and `SLICE_MAX` for memory management; details are documented in
+its header. Outputs are saved under `results/<run-list-name>/`.
+
+For system requirements and example solver commands, see the repository
+[README](../README.md). Benchmark file formats are described in
+[`data/README.md`](../data/README.md).
