@@ -1,18 +1,17 @@
 // apsp_solve: run the APSP interdiction methods on one or more instances.
 //
-// Every option that accepts several values produces the cartesian product of
-// all combinations (as the Python run.py).  Results are appended to a CSV file
-// with the same columns as the Python implementation, plus "Implementation".
+// Every option that accepts several values produces the Cartesian product of
+// all combinations. Results are appended to a CSV summary file.
 //
-//   apsp_solve data/instances/small/paper_fig1_b1.txt --model compact
+//   apsp_solve data/instances/small/er_n10_p0.8_L10_cost3_s1_b2.txt --model compact
 //       --big-m rooted_flow --time-limit 1800 --threads 1
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -39,10 +38,10 @@ namespace {
 const char* USAGE = R"(usage: apsp_solve INSTANCE_OR_DIR... [options]
 
   --model compact|covering ...               (default compact)
-  --big-m RULE ...                            paper: top_n1_tight (top), flow, rooted_top (rtop),
-                                              rooted_flow (rflow), rooted_detour; baseline: uniform
+  --big-m RULE ...                            top_n1_tight (top), flow, rooted_top (rtop),
+                                              rooted_flow (rflow); baseline: uniform
                                               (default top_n1_tight)
-  --big-m-time-limit S                        limit for rooted_detour (default 60)
+  --big-m-time-limit S                        time limit for penalty computation (default 60)
   --svi off|basic|cardinality ...             supervalid inequalities (covering: always on)
   --svi-cutoff                                with --svi on compact: lazy objective cutoff
                                               obj >= f_best + step at each new best (default off)
@@ -62,14 +61,13 @@ const char* USAGE = R"(usage: apsp_solve INSTANCE_OR_DIR... [options]
 )";
 
 const std::vector<std::string> COLUMNS = {
-    "Code Version", "Implementation", "Instance", "Family", "n", "m", "Budget",
+    "Implementation", "Instance", "Family", "n", "m", "Budget",
     "Model", "Big-M", "Big-M Max", "SVI", "Gurobi Params",
     "Status", "Objective", "Bound", "Gap", "Root Bound", "Nodes",
     "Big-M Time", "Build Time", "Solver Time", "Total Time",
     "SVIs Added", "Solutions Evaluated", "Time to Best",
     "True Objective", "Big-M Exact", "Brute Force", "Brute Force Time",
     "Matches Optimum", "Interdicted Arcs", "Error",
-    // appended later: the columns above keep their order for the older scripts
     "LP Bound", "LP Time", "Big-M Mean", "Big-M Median", "Big-M Zero Share",
     "Certified By", "Search Bound", "SVI Cutoff"};
 
@@ -100,34 +98,6 @@ std::string csv_escape(const std::string& s) {
     std::string out = "\"";
     for (char c : s) out += (c == '"') ? std::string("\"\"") : std::string(1, c);
     return out + "\"";
-}
-
-std::string shell(const std::string& cmd) {
-    std::string out;
-    FILE* p = popen(cmd.c_str(), "r");
-    if (!p) return out;
-    char buf[256];
-    while (fgets(buf, sizeof buf, p)) out += buf;
-    pclose(p);
-    while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
-    return out;
-}
-
-std::string code_version() {
-    // A battery pins the version at launch (run.sh), so that later commits of
-    // results or of the paper do not change the hash of its rows.
-    if (const char* v = std::getenv("APSP_CODE_VERSION"))
-        if (*v) return v;
-    std::string dir = APSP_SOURCE_DIR;
-    std::string hash = shell("git -C '" + dir + "' rev-parse --short HEAD 2>/dev/null");
-    if (hash.empty()) {  // outside git (e.g. the experiments package): file VERSION
-        std::ifstream f(dir + "/VERSION");
-        std::string v;
-        if (f >> v) return v;
-        return "unknown";
-    }
-    std::string dirty = shell("git -C '" + dir + "' status --porcelain -- . 2>/dev/null");
-    return hash + (dirty.empty() ? "" : "-dirty");
 }
 
 std::vector<std::string> collect_instances(const std::vector<std::string>& inputs) {
@@ -215,7 +185,6 @@ int main(int argc, char** argv) {
         std::cerr << "error: " << e.what() << "\n\n" << USAGE;
         return 2;
     }
-    const std::string version = code_version();
     std::vector<std::string> files = collect_instances(opt.inputs);
     std::vector<Instance> instances;
     for (const auto& f : files) instances.push_back(read_instance(f));
@@ -253,9 +222,9 @@ int main(int argc, char** argv) {
         auto t = std::time(nullptr);
         char buf[32];
         std::strftime(buf, sizeof buf, "%Y%m%d_%H%M%S", std::localtime(&t));
-        opt.summary = std::string(APSP_SOURCE_DIR) + "/../../results/summary_cpp_" + buf + ".csv";
+        opt.summary = "results/summary_cpp_" + std::string(buf) + ".csv";
     }
-    std::cout << "code version " << version << "\n" << instances.size() << " instances, "
+    std::cout << instances.size() << " instances, "
               << jobs.size() << " runs -> " << opt.summary << std::endl;
 
     // Parallel helper.
@@ -303,14 +272,14 @@ int main(int argc, char** argv) {
         if (!dir.empty()) fs::create_directories(dir);
         bool fresh = !fs::exists(opt.dump_big_m) || fs::file_size(opt.dump_big_m) == 0;
         std::ofstream d(opt.dump_big_m, std::ios::app);
-        if (fresh) d << "Code Version,Instance,Big-M,Arc,Tail,Head,Cost,Root,Value\n";
+        if (fresh) d << "Instance,Big-M,Arc,Tail,Head,Cost,Root,Value\n";
         for (const auto& [key, bm] : big_m) {
             const Instance& inst = instances[key.first];
             for (int w = 0; w < inst.n; ++w)
                 for (int a = 0; a < inst.m(); ++a) {
                     const Arc& arc = inst.arcs[a];
                     if (arc.cost > inst.budget || arc.head == w) continue;
-                    d << version << "," << inst.name << "," << key.second << "," << a << ","
+                    d << inst.name << "," << key.second << "," << a << ","
                       << inst.label[arc.tail] << "," << inst.label[arc.head] << "," << arc.cost << ","
                       << inst.label[w] << "," << fmt(bm->at(w, a)) << "\n";
                 }
@@ -336,7 +305,6 @@ int main(int argc, char** argv) {
         const Instance& inst = instances[job.instance];
         const Config& cfg = job.cfg;
         std::map<std::string, std::string> row;
-        row["Code Version"] = version;
         row["Implementation"] = "cpp";
         row["Instance"] = inst.name;
         row["Family"] = inst.name.substr(0, inst.name.find('_'));

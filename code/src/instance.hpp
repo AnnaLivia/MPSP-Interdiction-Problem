@@ -1,6 +1,6 @@
 // Instance of the APSP interdiction problem.
 //
-// File format (same as the Python implementation):
+// File format:
 //     % comment
 //     Budget b
 //     tail head length [cost]

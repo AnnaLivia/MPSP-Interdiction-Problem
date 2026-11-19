@@ -1,5 +1,5 @@
-// Exact methods for APSP interdiction on top of Gurobi:
-//   compact   single-level MILP of the paper
+// Exact methods for shortest-path interdiction using Gurobi:
+//   compact   single-level MILP
 //   covering  covering decomposition of Israeli & Wood (master with SVIs only)
 // Supervalid inequalities can be added to the compact formulation and are
 // always active for the covering formulation.

@@ -1,9 +1,7 @@
 # Benchmark data
 
 This directory contains every input file needed to reproduce the
-computational experiments of the paper.  It intentionally contains benchmark
-inputs only: solver logs and result CSVs are regenerated under `results/` and
-are ignored by Git.
+computational experiments of the paper.
 
 ```text
 data/
@@ -19,7 +17,7 @@ data/
 ## Instance format
 
 Each instance file starts with the declaration of the interdiction budget;
-each subsequent row represent one arc:
+each subsequent row represents one arc:
 
 ```text
 Budget B

@@ -54,12 +54,10 @@ target_link_libraries(apsp_core PUBLIC ${GUROBI_CXX_LIBRARY} ${GUROBI_LIBRARY} T
 # otherwise.
 add_executable(mpsp_solve src/mpsp_solve.cpp)
 target_link_libraries(mpsp_solve PRIVATE apsp_core)
-target_compile_definitions(mpsp_solve PRIVATE APSP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(mpsp_solve PROPERTIES BUILD_RPATH "${GUROBI_HOME}/lib")
 
 add_executable(apsp_solve src/main.cpp)
 target_link_libraries(apsp_solve PRIVATE apsp_core)
-target_compile_definitions(apsp_solve PRIVATE APSP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(apsp_solve PROPERTIES BUILD_RPATH "${GUROBI_HOME}/lib")
 
 # Tests: exact checks for the formulations and penalty rules used in the paper.
@@ -70,10 +68,6 @@ add_test(NAME battery_small
           --big-m top_n1_tight flow rooted_top rooted_flow
           --check-optimum --jobs 6 --time-limit 60 --quiet
           --summary ${CMAKE_CURRENT_BINARY_DIR}/test_battery.csv)
-add_test(NAME rooted_detour_small
-  COMMAND apsp_solve ${CMAKE_CURRENT_SOURCE_DIR}/../data/instances/small/er_n10_p0.5_L10_unit_s1_b1.txt
-          --model compact --big-m rooted_detour --big-m-time-limit 60
-          --check-optimum --time-limit 60 --quiet)
 add_test(NAME mpsp_all_pairs_compact
   COMMAND mpsp_solve ${CMAKE_CURRENT_SOURCE_DIR}/tests/mpsp_small.txt
           --model compact --lp-bound --check-optimum --time-limit 60)

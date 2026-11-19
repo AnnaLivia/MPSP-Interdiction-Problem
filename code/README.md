@@ -5,23 +5,24 @@ The C++17 implementation uses the Gurobi C++ API and builds two executables:
 - `apsp_solve` for all-pairs experiments;
 - `mpsp_solve` for prescribed sets of requested pairs.
 
-The implementation includes the compact formulation, six all-pairs penalty
-rules, destination-aware penalties, cardinality supervalid inequalities, the
-Israeli--Wood covering decomposition, and the exact enumeration checks used in
-the paper.
+The implementation includes the compact formulation, the five all-pairs
+penalty rules reported in the paper, destination-aware penalties, cardinality
+supervalid inequalities, the Israeli--Wood covering decomposition, and the
+exact enumeration checks used in the paper.
 
 ```text
 code/
 ├── CMakeLists.txt       build configuration and regression tests
 ├── src/                 solver implementation
 ├── tests/               small exact-regression instances
-└── experiments/         build, run, merge scripts, and run lists
+├── build.sh             build and regression-test script
+└── experiments/         run, merge scripts, and run lists
 ```
 
 ## Experiment batteries
 
-Each non-comment line in a run list specifies one solver run. Paths are
-relative to the repository root, and the time limit is 1,800 seconds.
+Each line in a run list specifies one solver run. Paths are
+relative to the repository root, and the time limit is set to 1,800 seconds.
 
 | Run list | Runs | Experiments |
 |---|---:|---|
@@ -33,7 +34,7 @@ relative to the repository root, and the time limit is 1,800 seconds.
 Build from the repository root:
 
 ```bash
-GUROBI_HOME=/path/to/gurobi/linux64 bash code/experiments/build.sh
+GUROBI_HOME=/path/to/gurobi/linux64 bash code/build.sh
 ```
 
 Run the primary battery with six concurrent solver processes and merge its
@@ -44,7 +45,7 @@ bash code/experiments/run.sh code/experiments/runlists/primary_experiments.txt 6
 python3 code/experiments/merge.py primary_experiments
 ```
 
-To run all 5,173 experiments in sequence by battery:
+To run all paper experiments in sequence by battery:
 
 ```bash
 bash code/experiments/run_all.sh 6

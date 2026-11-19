@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -57,13 +56,13 @@ Options arguments(int argc,char**argv){
     }
     if(o.model!="compact"&&o.model!="covering")throw std::runtime_error("Invalid model");
     if(o.svi!="off"&&o.svi!="basic"&&o.svi!="cardinality")throw std::runtime_error("Invalid SVI");
-    if(o.model=="covering"&&o.svi=="off")o.svi="basic";   // covering: always SVIs, as in apsp_solve
+    if(o.model=="covering"&&o.svi=="off")o.svi="basic";   // covering always uses basic SVIs
     if(o.svi_cutoff&&(o.model!="compact"||o.svi=="off"))throw std::runtime_error("--svi-cutoff requires --model compact and --svi");
     return o;
 }
 // CSV summary: one row per run, appended (header written for a new file).
 const std::vector<std::string> COLUMNS={
-    "Code Version","Instance","n","m","Budget","Pairs File","Pairs","Roots",
+    "Instance","n","m","Budget","Pairs File","Pairs","Roots",
     "Model","Big-M","Status","Objective","Bound","Gap","Nodes",
     "Big-M Time","Build Time","Solver Time","Total Time","Enumeration Time",
     "Big-M Mean","Big-M Median","Big-M Zero Share","Below Base Share",
@@ -79,31 +78,6 @@ std::string csv_escape(const std::string& s){
     std::string out="\"";
     for(char c:s)out+=(c=='"')?std::string("\"\""):std::string(1,c);
     return out+"\"";
-}
-std::string shell(const std::string& cmd){
-    std::string out;
-    FILE* p=popen(cmd.c_str(),"r");
-    if(!p)return out;
-    char buf[256];
-    while(fgets(buf,sizeof buf,p))out+=buf;
-    pclose(p);
-    while(!out.empty()&&(out.back()=='\n'||out.back()==' '))out.pop_back();
-    return out;
-}
-// Git hash of the sources, as in apsp_solve ("-dirty" with uncommitted changes).
-std::string code_version(){
-    // A battery pins the version at launch (run.sh), so that later commits of
-    // results or of the paper do not change the hash of its rows.
-    if(const char* v=std::getenv("APSP_CODE_VERSION"))if(*v)return v;
-    std::string dir=APSP_SOURCE_DIR;
-    std::string hash=shell("git -C '"+dir+"' rev-parse --short HEAD 2>/dev/null");
-    if(hash.empty()){
-        std::ifstream f(dir+"/VERSION");
-        std::string v;
-        return (f>>v)?v:"unknown";
-    }
-    std::string dirty=shell("git -C '"+dir+"' status --porcelain -- . 2>/dev/null");
-    return hash+(dirty.empty()?"":"-dirty");
 }
 void write_row(const std::string& file,std::map<std::string,std::string>& row){
     namespace fs=std::filesystem;
@@ -294,7 +268,6 @@ int main(int argc,char** argv){
     std::map<std::string,std::string> row;
     try{
         opts=arguments(argc,argv);
-        row["Code Version"]=code_version();
         row["Model"]=opts.model;
         row["Big-M"]=opts.big_m;
         row["SVI"]=opts.svi;
@@ -402,8 +375,8 @@ int main(int argc,char** argv){
         model.update();
         const double build_time=since(t_build)-enumeration_time;
         row["Build Time"]=fmt(build_time);
-        // Pure LP bound, as in apsp_solve: the relaxation is a separate copy
-        // (with the same parameters), so the MIP below is not affected.
+        // The relaxation is a separate copy with the same parameters, so the
+        // MIP below is not affected.
         double lp_bound=NAN;
         if(opts.model=="compact"&&opts.lp_bound){
             GRBModel lp=model.relax();

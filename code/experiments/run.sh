@@ -18,14 +18,7 @@ export TIME_LIMIT=${3:-}
 NAME=$(basename "$RUNLIST" .txt)
 OUT=${OUT_DIR:-results/$NAME}
 mkdir -p "$OUT/runs" "$OUT/logs"
-[ -x code/build/apsp_solve ] || { echo "Build first: code/experiments/build.sh"; exit 1; }
-# Pin the code version of every row to the commit at launch (later commits of
-# results or of the paper must not change it); refuse uncommitted code changes.
-if [ -z "${APSP_CODE_VERSION:-}" ] && git rev-parse --git-dir > /dev/null 2>&1; then
-    APSP_CODE_VERSION=$(git rev-parse --short HEAD)
-    [ -n "$(git status --porcelain -- code/src code/tests code/CMakeLists.txt)" ] && APSP_CODE_VERSION+=-dirty
-fi
-export APSP_CODE_VERSION=${APSP_CODE_VERSION:-}
+[ -x code/build/apsp_solve ] || { echo "Build first: code/build.sh"; exit 1; }
 export MEM_GB=${MEM_GB:-} MEM_MAX=${MEM_MAX:-} NODEFILE_DIR=${NODEFILE_DIR:-} MEM_SLICE=${MEM_SLICE:-}
 if [ -n "$NODEFILE_DIR" ]; then mkdir -p "$NODEFILE_DIR"; fi
 if [ -n "$MEM_SLICE" ] && [ -n "${SLICE_MAX:-}" ]; then
@@ -33,7 +26,7 @@ if [ -n "$MEM_SLICE" ] && [ -n "${SLICE_MAX:-}" ]; then
 fi
 { date; hostname; uname -a; lscpu | grep -E 'Model name|^CPU\(s\)|Thread|Core'; free -g | head -2;
   echo "jobs: $JOBS"; echo "time limit: ${TIME_LIMIT:-as in the run list}";
-  echo "memory: Gurobi SoftMemLimit ${MEM_GB:-none} GB, per-run cap ${MEM_MAX:-none}, global cap ${SLICE_MAX:-none} (slice ${MEM_SLICE:-none})"; echo "code version: ${APSP_CODE_VERSION:-unknown}"; } \
+  echo "memory: Gurobi SoftMemLimit ${MEM_GB:-none} GB, per-run cap ${MEM_MAX:-none}, global cap ${SLICE_MAX:-none} (slice ${MEM_SLICE:-none})"; } \
   >> "$OUT/machine.txt"
 echo "$(wc -l < "$RUNLIST") runs, $JOBS in parallel, time limit ${TIME_LIMIT:-as in the run list}, results in $OUT/runs"
 xargs -P "$JOBS" -L 1 bash code/experiments/run_one.sh "$OUT" < "$RUNLIST" | tee -a "$OUT/progress.log"

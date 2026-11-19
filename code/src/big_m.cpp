@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <functional>
 #include <limits>
 #include <numeric>
 #include <queue>
@@ -29,25 +28,6 @@ double sigma_for(const Instance& inst, int s, int t, int excluded) {
     const size_t k = std::min<size_t>(inst.n - 1, len.size());
     std::partial_sort(len.begin(), len.begin() + k, len.end(), std::greater<>());
     return std::accumulate(len.begin(), len.begin() + k, 0.0);
-}
-
-// Visits every nonempty feasible interdiction set.
-void for_each_feasible_set(const Instance& inst, Clock::time_point deadline,
-                           const std::function<void(const std::vector<int>&)>& visit) {
-    std::vector<int> set;
-    long long counter = 0;
-    std::function<void(int, int)> rec = [&](int start, int budget_left) {
-        for (int a = start; a < inst.m(); ++a) {
-            if (inst.arcs[a].cost > budget_left) continue;
-            if ((++counter & 0xFF) == 0 && Clock::now() > deadline)
-                throw BigMTooExpensive("rooted_detour: time limit exceeded");
-            set.push_back(a);
-            visit(set);
-            rec(a + 1, budget_left - static_cast<int>(inst.arcs[a].cost));
-            set.pop_back();
-        }
-    };
-    rec(0, inst.budget);
 }
 
 // Upper bound on d_{G-J}(s,t) over all arc sets J with c(J) <= budget_left
@@ -292,41 +272,23 @@ BigM compute_big_m(const Instance& inst, const std::string& rule, double time_li
                 }
             }
         }
-    } else if (rule == "rooted_top" || rule == "rooted_detour") {
+    } else if (rule == "rooted_top") {
         bm.root_dependent = true;
         bm.values.assign(static_cast<size_t>(n) * m, 0.0);
         std::vector<double> bound(static_cast<size_t>(n) * m, -INF);
         auto at = [&](int w, int a) -> double& { return bound[static_cast<size_t>(w) * m + a]; };
-        if (rule == "rooted_detour") {
-            std::vector<char> removed(m, 0);
-            for_each_feasible_set(inst, deadline, [&](const std::vector<int>& set) {
-                for (int a : set) removed[a] = 1;
-                const auto d = all_pairs(inst, removal_weights(inst, removed));
-                for (int a : set) removed[a] = 0;
-                for (int a : set) {
-                    const int u = inst.arcs[a].tail, v = inst.arcs[a].head;
-                    for (int w = 0; w < n; ++w) {
-                        if (d[w][v] == INF || d[w][u] == INF)
-                            throw std::invalid_argument(
-                                "Assumption 2 violated: a feasible interdiction disconnects the graph");
-                        at(w, a) = std::max(at(w, a), d[w][v] - d[w][u]);
-                    }
-                }
-            });
-        } else {
-            const auto dg = all_pairs(inst, removal_weights(inst, {}));
-            std::vector<double> sigma_arc(m);
-            for (int a = 0; a < m; ++a)
-                sigma_arc[a] = sigma_for(inst, inst.arcs[a].tail, inst.arcs[a].head, a);
-            std::vector<std::vector<double>> sigma(n, std::vector<double>(n, 0.0));
+        const auto dg = all_pairs(inst, removal_weights(inst, {}));
+        std::vector<double> sigma_arc(m);
+        for (int a = 0; a < m; ++a)
+            sigma_arc[a] = sigma_for(inst, inst.arcs[a].tail, inst.arcs[a].head, a);
+        std::vector<std::vector<double>> sigma(n, std::vector<double>(n, 0.0));
+        for (int w = 0; w < n; ++w)
+            for (int v = 0; v < n; ++v)
+                if (v != w) sigma[w][v] = sigma_for(inst, w, v, -1);
+        for (int a = 0; a < m; ++a) {
+            const int u = inst.arcs[a].tail, v = inst.arcs[a].head;
             for (int w = 0; w < n; ++w)
-                for (int v = 0; v < n; ++v)
-                    if (v != w) sigma[w][v] = sigma_for(inst, w, v, -1);
-            for (int a = 0; a < m; ++a) {
-                const int u = inst.arcs[a].tail, v = inst.arcs[a].head;
-                for (int w = 0; w < n; ++w)
-                    at(w, a) = w == v ? 0.0 : std::min(sigma_arc[a], sigma[w][v] - dg[w][u]);
-            }
+                at(w, a) = w == v ? 0.0 : std::min(sigma_arc[a], sigma[w][v] - dg[w][u]);
         }
         for (int a = 0; a < m; ++a) {
             if (inst.arcs[a].cost > inst.budget) continue;

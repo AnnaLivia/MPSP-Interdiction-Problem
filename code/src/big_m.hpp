@@ -1,4 +1,4 @@
-// Penalty values M_aw used by the compact formulations in the paper.
+// Penalty values M_aw used by the compact formulations.
 #pragma once
 
 #include <stdexcept>
@@ -25,10 +25,8 @@ struct BigM {
     double max() const;
 };
 
-// All-pairs penalty rules used in the experiments:
-// uniform, top_n1_tight, flow, rooted_top, rooted_flow, and rooted_detour.
-// rooted_detour is exact and may throw BigMTooExpensive when its time limit is
-// exceeded; the other rules are polynomial.
+// Available all-pairs penalty rules:
+// uniform, top_n1_tight, flow, rooted_top, and rooted_flow.
 BigM compute_big_m(const Instance& inst, const std::string& rule, double time_limit = 60.0);
 
 // Destination-aware rules for a pair set (MPSP), destinations[w] = T_w:

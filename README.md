@@ -27,7 +27,8 @@ decomposition of Israeli and Wood (2002).
 ├── code/
 │   ├── src/                 C++17 solver implementation
 │   ├── tests/               exact regression tests
-│   ├── experiments/         build/run/merge scripts and paper run lists
+│   ├── build.sh             build and regression-test script
+│   ├── experiments/         run/merge scripts and paper run lists
 │   └── README.md            code layout and experiment notes
 ├── data/
 │   ├── instances/           small, scaling, and Israeli--Wood grids
@@ -46,11 +47,8 @@ The benchmark instances and pair files are described in
 The solver requires a C++17 compiler, CMake, Python 3.10 or later for merging
 run summaries, and a licensed installation of [Gurobi](https://www.gurobi.com/).
 The supplied execution scripts target a Unix shell (Linux, macOS, or WSL on
-Windows).
-
-On native Windows, use an MSVC toolchain compatible with the installed Gurobi
-C++ library.  The distributed Windows Gurobi libraries are not link-compatible
-with MinGW/Strawberry C++ toolchains.
+Windows). On native Windows, use an MSVC toolchain compatible with the installed Gurobi
+C++ library.
 
 ### Ubuntu / Debian instructions
 
@@ -65,7 +63,7 @@ with MinGW/Strawberry C++ toolchains.
 3. Build the solver and run the regression tests:
 
    ```bash
-   GUROBI_HOME=/path/to/gurobi/linux64 bash code/experiments/build.sh
+   GUROBI_HOME=/path/to/gurobi/linux64 bash code/build.sh
    ```
 
 `GUROBI_HOME` must name the Gurobi installation directory containing `include/`
@@ -81,8 +79,8 @@ run and a time limit of 1,800 seconds.  The second positional argument of
 `run.sh` is the number of concurrent solver processes.  Choose it according to
 the physical cores and available memory of the machine.
 
-The execution scripts record the machine configuration, the Git revision when
-available, one CSV per run, solver logs, and merged summaries under
+The execution scripts record the machine configuration, one CSV per run,
+solver logs, and merged summaries under
 `results/<battery>/`.
 
 <br>
