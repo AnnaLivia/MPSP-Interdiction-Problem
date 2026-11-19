@@ -1,7 +1,7 @@
 # Multiple-Pairs Shortest-Path Interdiction
 
 <p align="center">
-  <img src="logo.png" alt="Multiple-Pairs Shortest-Path Interdiction" width="180">
+  <img src="logo.png" alt="Multiple-Pairs Shortest-Path Interdiction" width="200">
 </p>
 
 This repository contains the **C++ source code, benchmark instances,
