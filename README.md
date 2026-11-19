@@ -31,8 +31,9 @@ decomposition of Israeli and Wood (2002).
 ├── code/
 │   ├── src/                 C++17 solver implementation
 │   ├── tests/               exact regression tests
-│   ├── build.sh             build and regression-test script
 │   ├── experiments/         run/merge scripts and paper run lists
+│   ├── build.sh             build and regression-test script
+│   ├── CMakeLists.txt       build configuration and 
 │   └── README.md            code layout and experiment notes
 ├── data/
 │   ├── instances/           small, scaling, and Israeli--Wood grids
