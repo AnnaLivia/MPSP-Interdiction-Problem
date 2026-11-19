@@ -12,11 +12,11 @@ exact enumeration checks used in the paper.
 
 ```text
 code/
-├── CMakeLists.txt       build configuration and regression tests
 ├── src/                 solver implementation
 ├── tests/               small exact-regression instances
-├── build.sh             build and regression-test script
-└── experiments/         run, merge scripts, and run lists
+├── experiments/         run, merge scripts, and run lists
+├── CMakeLists.txt       build configuration and regression tests
+└── build.sh             build and regression-test script
 ```
 
 ## Experiment batteries

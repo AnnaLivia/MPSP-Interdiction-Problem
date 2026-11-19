@@ -1,5 +1,9 @@
 # Multiple-Pairs Shortest-Path Interdiction
 
+<p align="center">
+  <img src="logo.png" alt="Multiple-Pairs Shortest-Path Interdiction" width="180">
+</p>
+
 This repository contains the **C++ source code, benchmark instances,
 requested-pair files, and reproducibility scripts** used in the paper:
 
