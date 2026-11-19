@@ -33,7 +33,7 @@ decomposition of Israeli and Wood (2002).
 │   ├── tests/               exact regression tests
 │   ├── experiments/         run/merge scripts and paper run lists
 │   ├── build.sh             build and regression-test script
-│   ├── CMakeLists.txt       build configuration and 
+│   ├── CMakeLists.txt       build configuration and regression tests
 │   └── README.md            code layout and experiment notes
 ├── data/
 │   ├── instances/           small, scaling, and Israeli--Wood grids
