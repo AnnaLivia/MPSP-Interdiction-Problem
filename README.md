@@ -1,5 +1,5 @@
 # Multiple-Pairs Shortest-Path Interdiction
-<a href="https://doi.org/10.5281/zenodo.24680029"><img src="https://zenodo.org/badge/github/1463017162.svg" alt="DOI"></a>
+[![DOI](./zenodo.svg)](https://doi.org/10.5281/zenodo.24680029)
 
 <p align="center">
   <img src="logo.png" alt="Multiple-Pairs Shortest-Path Interdiction" width="200">
