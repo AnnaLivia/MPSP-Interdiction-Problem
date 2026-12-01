@@ -10,7 +10,7 @@ requested-pair files, and reproducibility scripts** used in the paper:
 
 > A. L. Croella, F. Furini, S. Martin, M. Schmidt, and J. Thürauf,
 > *An Effective MILP Formulation for the Multiple-Pairs Shortest-Path
-> Interdiction Problem via Strengthened Penalties*, manuscript under review.
+> Interdiction Problem via Strengthened Penalties*, [arXiv](https://arxiv.org/pdf/2611.41461).
 
 ---
 
